@@ -9,7 +9,7 @@ documentation = "https://docs.rs/syslog_loose/"
 keywords = ["syslog", "logs", "logging"]
 categories = ["parser-implementations"]
 readme = "README.md"
-edition = "2018"
+edition = "2024"
 rust-version = "1.85"
 
 [dependencies]
