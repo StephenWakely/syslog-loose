@@ -16,6 +16,7 @@ nom = "8.0"
 jiff = "1.1"
 
 [dev-dependencies]
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
 criterion = "0.8.0"
 criterion-cycles-per-byte = "0.8.0"
 quickcheck = "1.0.3"
