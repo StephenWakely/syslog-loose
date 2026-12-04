@@ -1,7 +1,7 @@
 use crate::pri::{compose_pri, SyslogFacility, SyslogSeverity};
 use crate::procid::ProcId;
 use crate::structured_data;
-use chrono::prelude::*;
+use jiff::ZonedDateTime;
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,7 +16,7 @@ pub struct Message<S: AsRef<str> + Ord + PartialEq + Clone> {
     pub protocol: Protocol,
     pub facility: Option<SyslogFacility>,
     pub severity: Option<SyslogSeverity>,
-    pub timestamp: Option<DateTime<FixedOffset>>,
+    pub timestamp: Option<ZonedDateTime>,
     pub hostname: Option<S>,
     pub appname: Option<S>,
     pub procid: Option<ProcId<S>>,
@@ -27,22 +27,28 @@ pub struct Message<S: AsRef<str> + Ord + PartialEq + Clone> {
 
 impl<S: AsRef<str> + Ord + PartialEq + Clone> fmt::Display for Message<S> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let empty = "-".to_string();
+        let empty = "-";
 
         write!(
             f,
-            "<{}>{} {} {} ",
+            "<{}>",
             compose_pri(
                 self.facility.unwrap_or(SyslogFacility::LOG_SYSLOG),
                 self.severity.unwrap_or(SyslogSeverity::SEV_DEBUG)
             ),
-            match self.protocol {
-                Protocol::RFC3164 => "".to_string(),
-                Protocol::RFC5424(version) => version.to_string(),
-            },
-            self.timestamp
-                .map_or_else(|| empty.clone(), |ts| ts.to_rfc3339()),
-            self.hostname.as_ref().map(|s| s.as_ref()).unwrap_or(&empty)
+        )?;
+        if let Protocol::RFC5424(version) = self.protocol {
+            write!(f, "{}", version)?;
+        }
+        write!(f, " ")?;
+        match &self.timestamp {
+            Some(ts) => write!(f, "{}", ts.timestamp().display_with_offset(ts.offset()))?,
+            None => write!(f, "{}", empty)?,
+        }
+        write!(
+            f,
+            " {} ",
+            self.hostname.as_ref().map(|s| s.as_ref()).unwrap_or(empty)
         )?;
 
         match self.protocol {
@@ -50,7 +56,7 @@ impl<S: AsRef<str> + Ord + PartialEq + Clone> fmt::Display for Message<S> {
                 write!(
                     f,
                     "{} ",
-                    self.appname.as_ref().map(|s| s.as_ref()).unwrap_or(&empty)
+                    self.appname.as_ref().map(|s| s.as_ref()).unwrap_or(empty)
                 )?;
                 match &self.procid {
                     None => write!(f, "- ")?,
@@ -68,7 +74,7 @@ impl<S: AsRef<str> + Ord + PartialEq + Clone> fmt::Display for Message<S> {
             write!(
                 f,
                 "{} ",
-                self.msgid.as_ref().map(|s| s.as_ref()).unwrap_or(&empty)
+                self.msgid.as_ref().map(|s| s.as_ref()).unwrap_or(empty)
             )?;
         }
 

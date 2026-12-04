@@ -1,11 +1,14 @@
-use chrono::{Duration, prelude::*};
+use jiff::{
+    civil::date,
+    tz::{self, TimeZone},
+};
 use syslog_loose::{
     IncompleteDate, Message, ProcId, Protocol, StructuredElement, SyslogFacility, SyslogSeverity,
     Variant, parse_message, parse_message_with_year, parse_message_with_year_exact,
     parse_message_with_year_exact_tz,
 };
 
-fn with_year((month, _date, _hour, _min, _sec): IncompleteDate) -> i32 {
+fn with_year((month, _date, _hour, _min, _sec): IncompleteDate) -> i16 {
     if month == 12 { 2019 } else { 2020 }
 }
 
@@ -20,10 +23,10 @@ fn parse_nginx() {
             facility: Some(SyslogFacility::LOG_LOCAL7),
             severity: Some(SyslogSeverity::SEV_INFO),
             timestamp: Some(
-                Local
-                    .with_ymd_and_hms(2019, 12, 28, 16, 49, 7)
+                date(2019, 12, 28)
+                    .at(16, 49, 7, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
-                    .into()
             ),
             hostname: Some("plertrood-thinkpad-x220"),
             appname: Some("nginx"),
@@ -37,14 +40,14 @@ fn parse_nginx() {
 }
 
 #[test]
-fn parse_chrono_tz() {
+fn parse_jiff_tz() {
     let msg = "<46>Jan  5 15:33:03 plertrood-ThinkPad-X220 rsyslogd: start";
 
     assert_eq!(
         parse_message_with_year_exact_tz(
             msg,
             with_year,
-            Some(chrono_tz::Europe::Paris),
+            Some(TimeZone::get("Europe/Paris").unwrap()),
             Variant::Either
         )
         .unwrap(),
@@ -52,9 +55,9 @@ fn parse_chrono_tz() {
             facility: Some(SyslogFacility::LOG_SYSLOG),
             severity: Some(SyslogSeverity::SEV_INFO),
             timestamp: Some(
-                FixedOffset::east_opt(3600)
-                    .unwrap()
-                    .with_ymd_and_hms(2020, 1, 5, 15, 33, 3)
+                date(2020, 1, 5)
+                    .at(15, 33, 3, 0)
+                    .to_zoned_datetime(TimeZone::fixed(tz::offset(1)))
                     .unwrap()
             ),
             hostname: Some("plertrood-ThinkPad-X220"),
@@ -79,10 +82,10 @@ fn parse_rsyslog() {
             facility: Some(SyslogFacility::LOG_SYSLOG),
             severity: Some(SyslogSeverity::SEV_INFO),
             timestamp: Some(
-                Local
-                    .with_ymd_and_hms(2020, 1, 5, 15, 33, 3)
+                date(2020, 1, 5)
+                    .at(15, 33, 3, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
-                    .into()
             ),
             hostname: Some("plertrood-ThinkPad-X220"),
             appname: Some("rsyslogd"),
@@ -113,10 +116,10 @@ fn parse_haproxy() {
             facility: Some(SyslogFacility::LOG_LOCAL0),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                Local
-                    .with_ymd_and_hms(2020, 1, 13, 16, 33, 35)
+                date(2020, 1, 13)
+                    .at(16, 33, 35, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
-                    .into()
             ),
             hostname: None,
             appname: Some("haproxy"),
@@ -139,11 +142,10 @@ fn parse_5424_no_structured_data() {
             facility: Some(SyslogFacility::LOG_AUTH),
             severity: Some(SyslogSeverity::SEV_CRIT),
             timestamp: Some(
-                FixedOffset::west_opt(0)
+                date(2003, 10, 11)
+                    .at(22, 14, 15, 3_000_000)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
-                    .with_ymd_and_hms(2003, 10, 11, 22, 14, 15)
-                    .unwrap()
-                    + Duration::milliseconds(3)
             ),
             hostname: Some("mymachine.example.com"),
             appname: Some("su"),
@@ -166,11 +168,10 @@ fn parse_5424_structured_data() {
             facility: Some(SyslogFacility::LOG_LOCAL4),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                FixedOffset::west_opt(0)
+                date(2003, 10, 11)
+                    .at(22, 14, 15, 3_000_000)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
-                    .with_ymd_and_hms(2003, 10, 11, 22, 14, 15)
-                    .unwrap()
-                    + Duration::milliseconds(3)
             ),
             hostname: Some("mymachine.example.com"),
             appname: Some("evntslog"),
@@ -200,11 +201,10 @@ fn parse_5424_empty_structured_data() {
             facility: Some(SyslogFacility::LOG_LOCAL4),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                FixedOffset::west_opt(0)
+                date(2003, 10, 11)
+                    .at(22, 14, 15, 3_000_000)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
-                    .with_ymd_and_hms(2003, 10, 11, 22, 14, 15)
-                    .unwrap()
-                    + Duration::milliseconds(3)
             ),
             hostname: Some("mymachine.example.com"),
             appname: Some("evntslog"),
@@ -230,11 +230,10 @@ fn parse_5424_multiple_structured_data() {
             facility: Some(SyslogFacility::LOG_LOCAL4),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                FixedOffset::west_opt(0)
+                date(2003, 10, 11)
+                    .at(22, 14, 15, 3_000_000)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
-                    .with_ymd_and_hms(2003, 10, 11, 22, 14, 15)
-                    .unwrap()
-                    + Duration::milliseconds(3)
             ),
             hostname: Some("mymachine.example.com"),
             appname: Some("evntslog"),
@@ -272,10 +271,10 @@ fn parse_3164_invalid_structured_data() {
             facility: Some(SyslogFacility::LOG_SYSLOG),
             severity: Some(SyslogSeverity::SEV_INFO),
             timestamp: Some(
-                Local
-                    .with_ymd_and_hms(2020, 1, 5, 15, 33, 3)
+                date(2020, 1, 5)
+                    .at(15, 33, 3, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
-                    .into()
             ),
             hostname: Some("plertrood-ThinkPad-X220"),
             appname: Some("rsyslogd"),
@@ -298,10 +297,10 @@ fn parse_3164_no_tag() {
             facility: Some(SyslogFacility::LOG_SYSLOG),
             severity: Some(SyslogSeverity::SEV_INFO),
             timestamp: Some(
-                Local
-                    .with_ymd_and_hms(2020, 1, 5, 15, 33, 3)
+                date(2020, 1, 5)
+                    .at(15, 33, 3, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
-                    .into()
             ),
             hostname: Some("plertrood-ThinkPad-X220"),
             appname: None,
@@ -323,7 +322,12 @@ fn parse_european_chars() {
         Message {
             facility: Some(SyslogFacility::LOG_SYSLOG),
             severity: Some(SyslogSeverity::SEV_INFO),
-            timestamp: Some(Local.with_ymd_and_hms(2020, 1, 5, 10, 1, 0).unwrap().into()),
+            timestamp: Some(
+                date(2020, 1, 5)
+                    .at(10, 1, 0, 0)
+                    .to_zoned_datetime(TimeZone::system())
+                    .unwrap()
+            ),
             hostname: Some("Übergröße"),
             appname: Some("außerplanmäßig"),
             procid: None,
@@ -362,9 +366,9 @@ fn parse_blank_msg() {
         facility: Some(SyslogFacility::LOG_CRON),
         severity: Some(SyslogSeverity::SEV_ERR),
         timestamp: Some(
-            FixedOffset::west_opt(0)
-                .unwrap()
-                .with_ymd_and_hms(1969, 12, 3, 23, 58, 58)
+            date(1969, 12, 3)
+                .at(23, 58, 58, 0)
+                .to_zoned_datetime(TimeZone::UTC)
                 .unwrap(),
         ),
         hostname: None,
@@ -385,9 +389,9 @@ fn parse_blank_msg() {
             facility: Some(SyslogFacility::LOG_CRON),
             severity: Some(SyslogSeverity::SEV_ERR),
             timestamp: Some(
-                FixedOffset::west_opt(0)
-                    .unwrap()
-                    .with_ymd_and_hms(1969, 12, 3, 23, 58, 58)
+                date(1969, 12, 3)
+                    .at(23, 58, 58, 0)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap(),
             ),
             hostname: None,
@@ -424,9 +428,9 @@ fn syslog_ng_network_syslog_protocol() {
             facility: Some(SyslogFacility::LOG_USER),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                FixedOffset::west_opt(0)
-                    .unwrap()
-                    .with_ymd_and_hms(2019, 2, 13, 19, 48, 34)
+                date(2019, 2, 13)
+                    .at(19, 48, 34, 0)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
             ),
             hostname: Some("74794bfb6795"),
@@ -460,9 +464,9 @@ fn handles_incorrect_sd_element() {
         facility: Some(SyslogFacility::LOG_USER),
         severity: Some(SyslogSeverity::SEV_NOTICE),
         timestamp: Some(
-            FixedOffset::west_opt(0)
-                .unwrap()
-                .with_ymd_and_hms(2019, 2, 13, 19, 48, 34)
+            date(2019, 2, 13)
+                .at(19, 48, 34, 0)
+                .to_zoned_datetime(TimeZone::UTC)
                 .unwrap(),
         ),
         hostname: Some("74794bfb6795"),
@@ -497,9 +501,9 @@ fn handles_empty_sd_element() {
             facility: Some(SyslogFacility::LOG_USER),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                FixedOffset::west_opt(0)
-                    .unwrap()
-                    .with_ymd_and_hms(2019, 2, 13, 19, 48, 34)
+                date(2019, 2, 13)
+                    .at(19, 48, 34, 0)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
             ),
             hostname: Some("74794bfb6795"),
@@ -526,9 +530,9 @@ fn handles_empty_sd_element() {
             facility: Some(SyslogFacility::LOG_USER),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                FixedOffset::west_opt(0)
-                    .unwrap()
-                    .with_ymd_and_hms(2019, 2, 13, 19, 48, 34)
+                date(2019, 2, 13)
+                    .at(19, 48, 34, 0)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
             ),
             hostname: Some("74794bfb6795"),
@@ -561,9 +565,9 @@ fn handles_empty_sd_element() {
             facility: Some(SyslogFacility::LOG_USER),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                FixedOffset::west_opt(0)
-                    .unwrap()
-                    .with_ymd_and_hms(2019, 2, 13, 19, 48, 34)
+                date(2019, 2, 13)
+                    .at(19, 48, 34, 0)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
             ),
             hostname: Some("74794bfb6795"),
@@ -596,9 +600,9 @@ fn handles_empty_sd_element() {
             facility: Some(SyslogFacility::LOG_USER),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                FixedOffset::west_opt(0)
-                    .unwrap()
-                    .with_ymd_and_hms(2019, 2, 13, 19, 48, 34)
+                date(2019, 2, 13)
+                    .at(19, 48, 34, 0)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
             ),
             hostname: Some("74794bfb6795"),
@@ -639,10 +643,10 @@ fn syslog_ng_default_network() {
             facility: Some(SyslogFacility::LOG_USER),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                Local
-                    .with_ymd_and_hms(2020, 2, 13, 20, 7, 26)
+                date(2020, 2, 13)
+                    .at(20, 7, 26, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
-                    .into()
             ),
             hostname: Some("74794bfb6795"),
             appname: Some("root"),
@@ -665,10 +669,10 @@ fn rsyslog_omfwd_tcp_default() {
             facility: Some(SyslogFacility::LOG_LOCAL7),
             severity: Some(SyslogSeverity::SEV_INFO),
             timestamp: Some(
-                Local
-                    .with_ymd_and_hms(2020, 2, 13, 21, 31, 56)
+                date(2020, 2, 13)
+                    .at(21, 31, 56, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
-                    .into()
             ),
             hostname: Some("74794bfb6795"),
             appname: Some("liblogging-stdlog"),
@@ -699,11 +703,10 @@ fn rsyslog_omfwd_tcp_forward_format() {
             facility: Some(SyslogFacility::LOG_LOCAL7),
             severity: Some(SyslogSeverity::SEV_INFO),
             timestamp: Some(
-                FixedOffset::west_opt(0)
+                date(2019, 2, 13)
+                    .at(21, 53, 30, 605_850_000)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
-                    .with_ymd_and_hms(2019, 2, 13, 21, 53, 30)
-                    .unwrap()
-                    + Duration::microseconds(605_850)
             ),
             hostname: Some("74794bfb6795"),
             appname: Some("liblogging-stdlog"),
@@ -734,11 +737,10 @@ fn logical_system_juniper_routers() {
             facility: Some(SyslogFacility::LOG_DAEMON),
             severity: Some(SyslogSeverity::SEV_WARNING),
             timestamp: Some(
-                FixedOffset::west_opt(1800 * 6)
+                date(2020, 5, 22)
+                    .at(14, 59, 9, 250_000_000)
+                    .to_zoned_datetime(TimeZone::fixed(tz::offset(-3)))
                     .unwrap()
-                    .with_ymd_and_hms(2020, 5, 22, 14, 59, 9)
-                    .unwrap()
-                    + Duration::microseconds(250000)
             ),
             hostname: Some("OX-XXX-MX204"),
             appname: Some("OX-XXX-CONTEUDO:rpd"),
@@ -761,10 +763,10 @@ fn parse_missing_pri() {
             facility: None,
             severity: None,
             timestamp: Some(
-                Local
-                    .with_ymd_and_hms(2019, 12, 28, 16, 49, 7)
+                date(2019, 12, 28)
+                    .at(16, 49, 7, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
-                    .into()
             ),
             hostname: Some("plertrood-thinkpad-x220"),
             appname: Some("nginx"),
@@ -787,11 +789,10 @@ fn parse_missing_pri_5424() {
             facility: None,
             severity: None,
             timestamp: Some(
-                FixedOffset::west_opt(1800 * 6)
+                date(2020, 5, 22)
+                    .at(14, 59, 9, 250_000_000)
+                    .to_zoned_datetime(TimeZone::fixed(tz::offset(-3)))
                     .unwrap()
-                    .with_ymd_and_hms(2020, 5, 22, 14, 59, 9)
-                    .unwrap()
-                    + Duration::microseconds(250000)
             ),
             hostname: Some("OX-XXX-MX204"),
             appname: Some("OX-XXX-CONTEUDO:rpd"),
@@ -817,13 +818,14 @@ fn parse_exact_error() {
 #[test]
 fn parse_exact_with_tz() {
     let raw = r#"<13>Feb 13 20:07:26 74794bfb6795 root[8539]: i am foobar"#;
-    let tz = chrono::FixedOffset::east_opt(5 * 3600).unwrap();
+    let tz = TimeZone::fixed(tz::offset(5));
     assert_eq!(
-        parse_message_with_year_exact_tz(raw, with_year, Some(tz), Variant::Either).unwrap(),
+        parse_message_with_year_exact_tz(raw, with_year, Some(tz.clone()), Variant::Either)
+            .unwrap(),
         Message {
             facility: Some(SyslogFacility::LOG_USER),
             severity: Some(SyslogSeverity::SEV_NOTICE),
-            timestamp: Some(tz.with_ymd_and_hms(2020, 2, 13, 20, 7, 26).unwrap()),
+            timestamp: Some(date(2020, 2, 13).at(20, 7, 26, 0).to_zoned_datetime(tz).unwrap()),
             hostname: Some("74794bfb6795"),
             appname: Some("root"),
             procid: Some(ProcId::PID(8539)),
@@ -837,7 +839,7 @@ fn parse_exact_with_tz() {
 
 #[test]
 fn parse_invalid_date() {
-    fn non_leapyear((_month, _date, _hour, _min, _sec): IncompleteDate) -> i32 {
+    fn non_leapyear((_month, _date, _hour, _min, _sec): IncompleteDate) -> i16 {
         2019
     }
 
@@ -854,9 +856,9 @@ fn parse_vrl() {
             facility: Some(SyslogFacility::LOG_USER),
             severity: Some(SyslogSeverity::SEV_NOTICE),
             timestamp: Some(
-                FixedOffset::west_opt(0)
-                    .unwrap()
-                    .with_ymd_and_hms(2020, 2, 13, 20, 07, 26)
+                date(2020, 2, 13)
+                    .at(20, 7, 26, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
             ),
             hostname: Some("74794bfb6795"),
@@ -879,11 +881,10 @@ fn parse_ipv4_hostname() {
             facility: Some(SyslogFacility::LOG_AUTH),
             severity: Some(SyslogSeverity::SEV_CRIT),
             timestamp: Some(
-                FixedOffset::west_opt(0)
+                date(2003, 10, 11)
+                    .at(22, 14, 15, 3_000_000)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
-                    .with_ymd_and_hms(2003, 10, 11, 22, 14, 15)
-                    .unwrap()
-                    + Duration::milliseconds(3)
             ),
             hostname: Some("42.52.1.1"),
             appname: Some("su"),
@@ -905,11 +906,10 @@ fn parse_ipv6_hostname() {
             facility: Some(SyslogFacility::LOG_AUTH),
             severity: Some(SyslogSeverity::SEV_CRIT),
             timestamp: Some(
-                FixedOffset::west_opt(0)
+                date(2003, 10, 11)
+                    .at(22, 14, 15, 3_000_000)
+                    .to_zoned_datetime(TimeZone::UTC)
                     .unwrap()
-                    .with_ymd_and_hms(2003, 10, 11, 22, 14, 15)
-                    .unwrap()
-                    + Duration::milliseconds(3)
             ),
             hostname: Some("::FFFF:129.144.52.38"),
             appname: Some("su"),
@@ -934,10 +934,10 @@ fn parse_3164_ubnt_iptables() {
             facility: Some(SyslogFacility::LOG_KERN),
             severity: Some(SyslogSeverity::SEV_WARNING),
             timestamp: Some(
-                Local
-                    .with_ymd_and_hms(2020, 1, 26, 5, 59, 54)
+                date(2020, 1, 26)
+                    .at(5, 59, 54, 0)
+                    .to_zoned_datetime(TimeZone::system())
                     .unwrap()
-                    .into()
             ),
             hostname: Some("ubnt"),
             appname: Some("kernel"),
@@ -960,11 +960,10 @@ fn parse_5424_f5_logs() {
             facility: Some(SyslogFacility::LOG_LOCAL0),
             severity: Some(SyslogSeverity::SEV_ERR),
             timestamp: Some(
-                FixedOffset::east_opt(2 * 3600)
-		    .unwrap()
-                    .with_ymd_and_hms(2025, 5, 9, 9, 56, 18)
+                date(2025, 5, 9)
+                    .at(9, 56, 18, 906_539_000)
+                    .to_zoned_datetime(TimeZone::fixed(tz::offset(2)))
                     .unwrap()
-		    + Duration::microseconds(906539)
             ),
             hostname: Some("Host-Name.network.example"),
             appname: Some("appname"),

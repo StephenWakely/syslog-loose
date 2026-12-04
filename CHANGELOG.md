@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+### Breaking Changes
+- Migrated from `chrono` to `jiff`:
+  - `Message::timestamp` is now `Option<jiff::ZonedDateTime>` instead of `Option<chrono::DateTime<chrono::FixedOffset>>`.
+  - `parse_message_with_year_tz` and `parse_message_with_year_exact_tz` no longer take a generic `Tz: chrono::TimeZone + Copy` type parameter; `tz` is now `Option<jiff::tz::TimeZone>`.
+  - `IncompleteDate` is now `(i8, i8, i8, i8, i8)` instead of `(u32, u32, u32, u32, u32)`.
+  - `get_year` callbacks in `parse_message_with_year*` functions now return `i16` instead of `i32`.
+  - RFC 3164 timestamps now use `jiff` compatible DST disambiguation (earlier offset on folds, post-gap offset on gaps) instead of falling back to UTC for nonexistent local times.
+
 ## [0.23.0] 2025-08-13
 ### Fixed
 - Timestamps are Nullable. Null timestamps use the `-` NULLVALUE character.

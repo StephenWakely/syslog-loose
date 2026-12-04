@@ -12,7 +12,7 @@ mod rfc5424;
 mod structured_data;
 mod timestamp;
 
-use chrono::prelude::*;
+use jiff::{ZonedDateTime, tz::TimeZone};
 use nom::{IResult, Parser as _, branch::alt};
 
 pub use message::{Message, Protocol};
@@ -33,20 +33,21 @@ pub enum Variant {
 }
 
 /// Attempt to parse 5424 first, if this fails move on to 3164.
-fn parse<F, Tz: TimeZone + Copy>(
+fn parse<F>(
     input: &str,
     get_year: F,
-    tz: Option<Tz>,
+    tz: Option<TimeZone>,
     variant: Variant,
 ) -> IResult<&str, Message<&str>>
 where
-    F: FnOnce(IncompleteDate) -> i32 + Copy,
+    F: FnOnce(IncompleteDate) -> i16 + Copy,
 {
     match variant {
-        Variant::Either => {
-            alt((rfc5424::parse, |input| rfc3164::parse(input, get_year, tz))).parse(input.trim())
-        }
-        Variant::RFC3164 => rfc3164::parse(input.trim(), get_year, tz),
+        Variant::Either => alt((rfc5424::parse, |input| {
+            rfc3164::parse(input, get_year, tz.as_ref())
+        }))
+        .parse(input.trim()),
+        Variant::RFC3164 => rfc3164::parse(input.trim(), get_year, tz.as_ref()),
         Variant::RFC5424 => rfc5424::parse(input.trim()),
     }
 }
@@ -62,15 +63,14 @@ where
 ///   the function takes a (month, date, hour, minute, second) tuple and should return the year to use.
 /// * variant - the variant of message we are expecting to receive.
 ///
-pub fn parse_message_with_year_tz<F, Tz: TimeZone + Copy>(
+pub fn parse_message_with_year_tz<F>(
     input: &str,
     get_year: F,
-    tz: Option<Tz>,
+    tz: Option<TimeZone>,
     variant: Variant,
 ) -> Message<&str>
 where
-    F: FnOnce(IncompleteDate) -> i32 + Copy,
-    DateTime<FixedOffset>: From<DateTime<Tz>>,
+    F: FnOnce(IncompleteDate) -> i16 + Copy,
 {
     parse(input, get_year, tz, variant)
         .map(|(_, result)| result)
@@ -104,9 +104,9 @@ where
 ///
 pub fn parse_message_with_year<F>(input: &str, get_year: F, variant: Variant) -> Message<&str>
 where
-    F: FnOnce(IncompleteDate) -> i32 + Copy,
+    F: FnOnce(IncompleteDate) -> i16 + Copy,
 {
-    parse_message_with_year_tz::<_, Local>(input, get_year, None, variant)
+    parse_message_with_year_tz(input, get_year, None, variant)
 }
 
 /// Parses the message.
@@ -119,7 +119,7 @@ where
 /// * variant - the variant of message we are expecting to receive.
 ///
 pub fn parse_message(input: &str, variant: Variant) -> Message<&str> {
-    parse_message_with_year(input, |_| Local::now().year(), variant)
+    parse_message_with_year(input, |_| ZonedDateTime::now().year(), variant)
 }
 
 ///
@@ -140,9 +140,9 @@ pub fn parse_message_with_year_exact<F>(
     variant: Variant,
 ) -> Result<Message<&str>, String>
 where
-    F: FnOnce(IncompleteDate) -> i32 + Copy,
+    F: FnOnce(IncompleteDate) -> i16 + Copy,
 {
-    parse::<_, Local>(input, get_year, None, variant)
+    parse(input, get_year, None, variant)
         .map(|(_, result)| result)
         .map_err(|_| "unable to parse input as valid syslog message".to_string())
 }
@@ -160,14 +160,14 @@ where
 ///   the function takes a (month, date, hour, minute, second) tuple and should return the year to use.
 /// * variant - the variant of message we are expecting to receive.
 ///
-pub fn parse_message_with_year_exact_tz<F, Tz: TimeZone + Copy>(
+pub fn parse_message_with_year_exact_tz<F>(
     input: &str,
     get_year: F,
-    tz: Option<Tz>,
+    tz: Option<TimeZone>,
     variant: Variant,
 ) -> Result<Message<&str>, String>
 where
-    F: FnOnce(IncompleteDate) -> i32 + Copy,
+    F: FnOnce(IncompleteDate) -> i16 + Copy,
 {
     parse(input, get_year, tz, variant)
         .map(|(_, result)| result)

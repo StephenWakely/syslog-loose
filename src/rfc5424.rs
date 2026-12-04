@@ -75,7 +75,7 @@ pub(crate) fn parse(input: &str) -> IResult<&str, Message<&str>> {
 mod tests {
     use super::*;
     use crate::pri::{SyslogFacility, SyslogSeverity};
-    use chrono::{prelude::*, Duration};
+    use jiff::{civil::date, tz::TimeZone};
 
     #[test]
     fn parse_5424() {
@@ -89,11 +89,10 @@ mod tests {
                     facility: Some(SyslogFacility::LOG_AUTH),
                     severity: Some(SyslogSeverity::SEV_CRIT),
                     timestamp: Some(
-                        FixedOffset::west_opt(0)
+                        date(2003, 10, 11)
+                            .at(22, 14, 15, 3_000_000)
+                            .to_zoned_datetime(TimeZone::UTC)
                             .unwrap()
-                            .with_ymd_and_hms(2003, 10, 11, 22, 14, 15,)
-                            .unwrap()
-                            + Duration::milliseconds(3)
                     ),
                     hostname: Some("mymachine.example.com"),
                     appname: Some("su"),
@@ -129,9 +128,9 @@ mod tests {
                         facility: Some(SyslogFacility::LOG_USER),
                         severity: Some(SyslogSeverity::SEV_INFO),
                         timestamp: Some(
-                            FixedOffset::east_opt(0)
-                                .unwrap()
-                                .with_ymd_and_hms(2026, 8, 13, 8, 0, 0)
+                            date(2026, 8, 13)
+                                .at(8, 0, 0, 0)
+                                .to_zoned_datetime(TimeZone::UTC)
                                 .unwrap()
                         ),
                         hostname: Some(host),

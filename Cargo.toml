@@ -13,10 +13,9 @@ edition = "2018"
 
 [dependencies]
 nom = "8.0"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+jiff = "1.1"
 
 [dev-dependencies]
-chrono-tz = "0.10"
 criterion = "0.8.0"
 criterion-cycles-per-byte = "0.8.0"
 quickcheck = "1.0.3"
