@@ -1,7 +1,7 @@
 use crate::pri::{compose_pri, SyslogFacility, SyslogSeverity};
 use crate::procid::ProcId;
 use crate::structured_data;
-use jiff::ZonedDateTime;
+use jiff::{ZonedDateTime, tz::Offset};
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,7 +42,16 @@ impl<S: AsRef<str> + Ord + PartialEq + Clone> fmt::Display for Message<S> {
         }
         write!(f, " ")?;
         match &self.timestamp {
-            Some(ts) => write!(f, "{}", ts.timestamp().display_with_offset(ts.offset()))?,
+            Some(ts) => {
+                let offset = ts.offset();
+                let secs = offset.seconds();
+                let rfc3339_offset = if secs % 60 == 0 && secs.abs() < 24 * 3600 {
+                    offset
+                } else {
+                    Offset::UTC
+                };
+                write!(f, "{}", ts.timestamp().display_with_offset(rfc3339_offset))?;
+            }
             None => write!(f, "{}", empty)?,
         }
         write!(

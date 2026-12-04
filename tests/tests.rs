@@ -1002,3 +1002,19 @@ fn parse_5424_no_timestamp() {
         }
     );
 }
+
+#[test]
+fn display_roundtrip_non_rfc3339_offsets() {
+    for offset in [
+        tz::offset(25),
+        tz::Offset::from_seconds(3601).unwrap(),
+    ] {
+        let tz = TimeZone::fixed(offset);
+        let raw = "<13>Feb 13 20:07:26 74794bfb6795 root[8539]: i am foobar";
+        let parsed =
+            parse_message_with_year_exact_tz(raw, with_year, Some(tz), Variant::RFC3164).unwrap();
+        let formatted = parsed.to_string();
+        let reparsed = parse_message(&formatted, Variant::Either);
+        assert_eq!(reparsed.timestamp, parsed.timestamp);
+    }
+}
