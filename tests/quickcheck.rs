@@ -6,7 +6,7 @@ mod non_empty_string;
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
-use chrono::prelude::*;
+use jiff::{Timestamp, tz::TimeZone};
 use non_empty_string::{
     AppNameString, ArbitraryString, HostNameString, NameString, NoColonString, ProcIdString,
     ValueString,
@@ -89,15 +89,15 @@ impl Arbitrary for Wrapper<Message<String>> {
             _ => Some(Ipv6Addr::arbitrary(g).to_string()),
         };
 
-        // Timestamp seconds are i64 in chrono but the parse function will panic
-        // if `nsecs` is out of range. This happens when `nsecs` is equivalent
-        // to a number of days greater than the `i32::MAX`. If we limit `secs`
-        // to i32 itself this can't happen.
         let secs: Option<i32> = Option::arbitrary(g);
         Wrapper(Message {
             facility,
             severity,
-            timestamp: secs.map(|secs| Utc.timestamp_opt(secs as i64, 0).unwrap().into()),
+            timestamp: secs.map(|secs| {
+                Timestamp::from_second(i64::from(secs))
+                    .unwrap()
+                    .to_zoned_datetime(TimeZone::UTC)
+            }),
             hostname,
             appname,
             procid,
@@ -143,7 +143,7 @@ impl Arbitrary for Wrapper<Message<String>> {
                         Wrapper(Message {
                             facility,
                             severity,
-                            timestamp,
+                            timestamp: timestamp.clone(),
                             hostname: hostname.clone().map(|s| s.get_str()),
                             appname: appname.clone().map(|s| s.get_str()),
                             procid: procid.clone().map(|s| s.unwrap()),

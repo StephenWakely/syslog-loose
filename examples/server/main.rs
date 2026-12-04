@@ -1,11 +1,11 @@
 extern crate syslog_loose;
 
-use chrono::prelude::*;
+use jiff::{Timestamp, tz::TimeZone};
 use std::net::UdpSocket;
 use syslog_loose::Variant;
 
-fn resolve_year((month, _date, _hour, _min, _sec): syslog_loose::IncompleteDate) -> i32 {
-    let now = Utc::now();
+fn resolve_year((month, _date, _hour, _min, _sec): syslog_loose::IncompleteDate) -> i16 {
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::UTC);
     if now.month() == 1 && month == 12 {
         now.year() - 1
     } else {
