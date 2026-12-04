@@ -10,6 +10,7 @@
   - Explicit-year RFC 3164 timestamps (`MMM DD YYYY HH:MM:SS`) with a supplied `tz` are now interpreted as local time in `tz` (previously they were treated as UTC).
   - RFC 3164 timestamps in DST gaps now use `jiff` compatible disambiguation (shifting forward across the gap), instead of failing to parse (yearless) or falling back to UTC (explicit-year with `tz = None`).
   - RFC 3339 leap-second timestamps (`:60`) are clamped to `:59`, because `jiff` does not represent leap seconds.
+  - RFC 3339 timestamps exceeding `jiff::Timestamp::MAX` (such as `9999-12-31T23:59:59Z`) or using a Unicode minus (`−`) instead of ASCII `-` in the UTC offset are no longer accepted.
 
 ## [0.23.0] 2025-08-13
 ### Fixed
