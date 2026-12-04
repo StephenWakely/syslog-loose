@@ -1,5 +1,8 @@
 use crate::parsers::digits;
-use jiff::{ZonedDateTime, civil, fmt::temporal::Pieces, tz::TimeZone};
+use jiff::{
+    ZonedDateTime, civil,
+    tz::{Offset, TimeZone},
+};
 use nom::{
     branch::alt,
     bytes::complete::{tag, take, take_until},
@@ -9,14 +12,90 @@ use nom::{
     IResult, Parser as _,
 };
 
-fn parse_rfc3339(ts: &str) -> Result<ZonedDateTime, &'static str> {
-    let pieces = Pieces::parse(ts).map_err(|_| "invalid rfc3339 timestamp")?;
-    if pieces.time_zone_annotation().is_some() {
-        return Err("unexpected time zone annotation");
+#[inline]
+fn parse_2_digits(a: u8, b: u8) -> Result<i8, &'static str> {
+    if a.is_ascii_digit() && b.is_ascii_digit() {
+        Ok(((a - b'0') * 10 + (b - b'0')) as i8)
+    } else {
+        Err("invalid digit")
     }
-    let time = pieces.time().ok_or("missing time")?;
-    let offset = pieces.to_numeric_offset().ok_or("missing offset")?;
-    let dt = pieces.date().to_datetime(time);
+}
+
+#[inline]
+fn parse_4_digits(b: &[u8]) -> Result<i16, &'static str> {
+    if b.len() == 4 && b.iter().all(u8::is_ascii_digit) {
+        Ok(i16::from(b[0] - b'0') * 1000
+            + i16::from(b[1] - b'0') * 100
+            + i16::from(b[2] - b'0') * 10
+            + i16::from(b[3] - b'0'))
+    } else {
+        Err("invalid year")
+    }
+}
+
+fn parse_rfc3339(ts: &str) -> Result<ZonedDateTime, &'static str> {
+    let b = ts.as_bytes();
+    if b.len() < 20 {
+        return Err("rfc3339 timestamp too short");
+    }
+    if b[4] != b'-'
+        || b[7] != b'-'
+        || !matches!(b[10], b'T' | b't')
+        || b[13] != b':'
+        || b[16] != b':'
+    {
+        return Err("invalid rfc3339 separator");
+    }
+
+    let year = parse_4_digits(&b[0..4])?;
+    let month = parse_2_digits(b[5], b[6])?;
+    let day = parse_2_digits(b[8], b[9])?;
+    let hour = parse_2_digits(b[11], b[12])?;
+    let minute = parse_2_digits(b[14], b[15])?;
+    let second = match parse_2_digits(b[17], b[18])? {
+        60 => 59,
+        s => s,
+    };
+
+    let mut rest = &b[19..];
+    let mut nanos: i32 = 0;
+    if let Some(after_dot) = rest.strip_prefix(b".") {
+        let mut count = 0usize;
+        for &digit in after_dot {
+            if !digit.is_ascii_digit() {
+                break;
+            }
+            if count < 9 {
+                nanos = nanos * 10 + i32::from(digit - b'0');
+            }
+            count += 1;
+        }
+        if count == 0 {
+            return Err("missing fractional digits");
+        }
+        if count < 9 {
+            nanos *= 10_i32.pow((9 - count) as u32);
+        }
+        rest = &after_dot[count..];
+    }
+
+    let offset = match rest {
+        [b'Z'] | [b'z'] => Offset::UTC,
+        [sign @ (b'+' | b'-'), h1, h2, b':', m1, m2] => {
+            let oh = parse_2_digits(*h1, *h2)?;
+            let om = parse_2_digits(*m1, *m2)?;
+            if oh >= 24 || om >= 60 {
+                return Err("rfc3339 offset out of range");
+            }
+            let secs = i32::from(oh) * 3600 + i32::from(om) * 60;
+            let secs = if *sign == b'-' { -secs } else { secs };
+            Offset::from_seconds(secs).map_err(|_| "invalid rfc3339 offset")?
+        }
+        _ => return Err("invalid rfc3339 offset"),
+    };
+
+    let dt = civil::DateTime::new(year, month, day, hour, minute, second, nanos)
+        .map_err(|_| "invalid rfc3339 datetime")?;
     dt.to_zoned_datetime(TimeZone::fixed(offset))
         .map_err(|_| "timestamp out of range")
 }
@@ -263,10 +342,59 @@ mod tests {
     }
 
     #[test]
-    fn parse_timestamp_3339_rejects_incomplete_or_annotated() {
+    fn parse_timestamp_3339_rfc3339_semantics() {
+        // Non-RFC3339 forms rejected.
         assert!(timestamp_3339("2020-01-01 ").is_err());
         assert!(timestamp_3339("2020-01-01T12:00:00 ").is_err());
         assert!(timestamp_3339("2020-01-01T12:00:00-05:00[America/New_York] ").is_err());
+        assert!(timestamp_3339("2025-01-03T17:28-05 ").is_err());
+        assert!(timestamp_3339("2025-01-03T17:28-05:00 ").is_err());
+        assert!(timestamp_3339("2025-01-03T17:28:00-05 ").is_err());
+        assert!(timestamp_3339("2025-01-03T17:28:00,5Z ").is_err());
+        assert!(timestamp_3339("2025-01-03T17:28:00+01:02:03 ").is_err());
+        assert!(timestamp_3339("2025-01-03T17:28:00.Z ").is_err());
+        assert!(timestamp_3339("2025-01-03T17:28:00+24:00 ").is_err());
+        assert!(timestamp_3339("2025-01-03T17:28:00+00:60 ").is_err());
+
+        // High-precision (>9 fractional digits) truncated to nanoseconds.
+        assert_eq!(
+            timestamp_3339("2025-01-03T17:28:00.123456789987Z ").unwrap(),
+            (
+                " ",
+                Some(
+                    date(2025, 1, 3)
+                        .at(17, 28, 0, 123_456_789)
+                        .to_zoned_datetime(TimeZone::UTC)
+                        .unwrap()
+                )
+            )
+        );
+
+        // Lowercase t/z and -00:00 offset accepted.
+        assert_eq!(
+            timestamp_3339("2025-01-03t17:28:00.5z ").unwrap(),
+            (
+                " ",
+                Some(
+                    date(2025, 1, 3)
+                        .at(17, 28, 0, 500_000_000)
+                        .to_zoned_datetime(TimeZone::UTC)
+                        .unwrap()
+                )
+            )
+        );
+        assert_eq!(
+            timestamp_3339("2025-01-03T17:28:00-00:00 ").unwrap(),
+            (
+                " ",
+                Some(
+                    date(2025, 1, 3)
+                        .at(17, 28, 0, 0)
+                        .to_zoned_datetime(TimeZone::UTC)
+                        .unwrap()
+                )
+            )
+        );
     }
 
     #[test]
