@@ -61,11 +61,11 @@ fn resolve_host_and_tag<'a>(
 }
 
 /// Parses the message as per RFC3164.
-pub fn parse<'a, F>(
-    input: &'a str,
+pub fn parse<F>(
+    input: &str,
     get_year: F,
-    tz: Option<&TimeZone>,
-) -> IResult<&'a str, Message<&'a str>>
+    tz: Option<TimeZone>,
+) -> IResult<&str, Message<&str>>
 where
     F: FnOnce(IncompleteDate) -> i16 + Copy,
 {
@@ -130,7 +130,7 @@ mod tests {
         This is not completely compliant with the RFC.
         */
         assert_eq!(
-            parse("<34>Oct 11 22:14:15 : a message", |_| 2019, Some(&TimeZone::UTC)).unwrap(),
+            parse("<34>Oct 11 22:14:15 : a message", |_| 2019, Some(TimeZone::UTC)).unwrap(),
             (
                 "",
                 Message {
@@ -162,7 +162,7 @@ mod tests {
         let msg = r#"<134>Oct 30 16:05:54 opsaudit  {\"username\": \"admin\", \"ip\": \"7.7.7.7\", \"type\": \"\", \"user_agent\": \"Go-http-client/1.1\", \"datetime\": \"2020-10-30 16:05:45\", \"mfa\": 0, \"status\": true, \"city\": \"局域网\", \"optype\": \"user-login\"}"#;
 
         assert_eq!(
-            parse(msg, |_| 2020, Some(&TimeZone::UTC)).unwrap(),
+            parse(msg, |_| 2020, Some(TimeZone::UTC)).unwrap(),
             (
                 "",
                 Message {
@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn parse_3164_timestamp_uppercase() {
         assert_eq!(
-            parse("<34>OCT 11 22:14:15 : a message", |_| 2019, Some(&TimeZone::UTC)).unwrap(),
+            parse("<34>OCT 11 22:14:15 : a message", |_| 2019, Some(TimeZone::UTC)).unwrap(),
             (
                 "",
                 Message {
@@ -219,7 +219,7 @@ mod tests {
             parse(
                 "<34>Oct 11 22:14:15 mymachine: a message",
                 |_| 2019,
-                Some(&TimeZone::UTC)
+                Some(TimeZone::UTC)
             )
             .unwrap(),
             (
@@ -278,7 +278,7 @@ mod tests {
             parse(
                 "<34>Oct 11 22:14:15 mymachine app[323]: a message",
                 |_| { 2019 },
-                Some(&TimeZone::UTC)
+                Some(TimeZone::UTC)
             )
             .unwrap(),
             (
@@ -342,7 +342,7 @@ mod tests {
             parse(
                 "<131>Jun 8 11:54:08 master apache_error [Tue Jun 08 11:54:08.929301 2021] [php7:emerg] [pid 1374899] [client 95.223.77.60:41888] rest of message",
                 |_| { 2021 },
-                Some(&TimeZone::UTC)
+                Some(TimeZone::UTC)
             )
             .unwrap(),
             (

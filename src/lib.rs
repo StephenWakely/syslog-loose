@@ -36,18 +36,18 @@ pub enum Variant {
 fn parse<F>(
     input: &str,
     get_year: F,
-    tz: Option<TimeZone>,
+    mut tz: Option<TimeZone>,
     variant: Variant,
 ) -> IResult<&str, Message<&str>>
 where
     F: FnOnce(IncompleteDate) -> i16 + Copy,
 {
     match variant {
-        Variant::Either => alt((rfc5424::parse, |input| {
-            rfc3164::parse(input, get_year, tz.as_ref())
+        Variant::Either => alt((rfc5424::parse, move |input| {
+            rfc3164::parse(input, get_year, tz.take())
         }))
         .parse(input.trim()),
-        Variant::RFC3164 => rfc3164::parse(input.trim(), get_year, tz.as_ref()),
+        Variant::RFC3164 => rfc3164::parse(input.trim(), get_year, tz),
         Variant::RFC5424 => rfc5424::parse(input.trim()),
     }
 }

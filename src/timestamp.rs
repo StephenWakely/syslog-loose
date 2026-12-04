@@ -1,4 +1,5 @@
 use crate::parsers::digits;
+use std::cell::Cell;
 use jiff::{
     ZonedDateTime, civil,
     tz::{Offset, TimeZone},
@@ -182,7 +183,7 @@ fn timestamp_3164_with_year(input: &str) -> IResult<&str, civil::DateTime> {
 fn make_timestamp<F>(
     idate: IncompleteDate,
     get_year: F,
-    tz: Option<&TimeZone>,
+    tz: &Cell<Option<TimeZone>>,
 ) -> Option<ZonedDateTime>
 where
     F: FnOnce(IncompleteDate) -> i16,
@@ -190,7 +191,7 @@ where
     let year = get_year(idate);
     let (mon, d, h, min, s) = idate;
     let dt = civil::DateTime::new(year, mon, d, h, min, s, 0).ok()?;
-    let tz = tz.cloned().unwrap_or_else(TimeZone::system);
+    let tz = tz.take().unwrap_or_else(TimeZone::system);
     dt.to_zoned_datetime(tz).ok()
 }
 
@@ -207,20 +208,21 @@ where
 ///
 pub(crate) fn timestamp_3164<'a, F>(
     get_year: F,
-    tz: Option<&'a TimeZone>,
+    tz: Option<TimeZone>,
 ) -> impl Fn(&str) -> IResult<&str, Option<ZonedDateTime>> + 'a
 where
     F: FnOnce(IncompleteDate) -> i16 + Copy + 'a,
 {
+    let tz = Cell::new(tz);
     move |input| {
         alt((
             map_res(timestamp_3164_no_year, |ts| {
-                make_timestamp(ts, get_year, tz)
+                make_timestamp(ts, get_year, &tz)
                     .ok_or("invalid date")
                     .map(Some)
             }),
             map_res(timestamp_3164_with_year, |dt| {
-                let tz = tz.cloned().unwrap_or_else(TimeZone::system);
+                let tz = tz.take().unwrap_or_else(TimeZone::system);
                 dt.to_zoned_datetime(tz).map(Some)
             }),
             timestamp_3339,
@@ -296,7 +298,7 @@ mod tests {
     #[test]
     fn parse_timestamp_with_year_3164() {
         assert_eq!(
-            timestamp_3164(|_| 2019, Some(&TimeZone::UTC))("Dec 28 2008 16:49:07 ").unwrap(),
+            timestamp_3164(|_| 2019, Some(TimeZone::UTC))("Dec 28 2008 16:49:07 ").unwrap(),
             (
                 " ",
                 Some(
@@ -312,7 +314,7 @@ mod tests {
     #[test]
     fn parse_timestamp_with_year_3164_nonzero_tz() {
         let tz = TimeZone::fixed(tz::offset(2));
-        let (rest, ts) = timestamp_3164(|_| 2019, Some(&tz))("Jan 5 2020 12:00:00 ").unwrap();
+        let (rest, ts) = timestamp_3164(|_| 2019, Some(tz))("Jan 5 2020 12:00:00 ").unwrap();
         assert_eq!(rest, " ");
         let ts = ts.unwrap();
         assert_eq!(ts.offset(), tz::offset(2));
@@ -418,17 +420,17 @@ mod tests {
         let ny = TimeZone::get("America/New_York").unwrap();
 
         // Fold (fall-back): compatible selects earlier offset (-04:00).
-        let (_, ts) = timestamp_3164(|_| 2024, Some(&ny))("Nov 3 01:30:00 ").unwrap();
+        let (_, ts) = timestamp_3164(|_| 2024, Some(ny.clone()))("Nov 3 01:30:00 ").unwrap();
         let ts = ts.unwrap();
         assert_eq!(ts.offset(), tz::offset(-4));
 
         // Gap (spring-forward): compatible shifts forward to post-gap offset (-04:00).
-        let (_, ts) = timestamp_3164(|_| 2024, Some(&ny))("Mar 10 02:30:00 ").unwrap();
+        let (_, ts) = timestamp_3164(|_| 2024, Some(ny.clone()))("Mar 10 02:30:00 ").unwrap();
         let ts = ts.unwrap();
         assert_eq!(ts.offset(), tz::offset(-4));
         assert_eq!(ts.hour(), 3);
 
         // Out-of-range year returns parse error instead of panicking or truncating.
-        assert!(timestamp_3164(|_| 10_000, Some(&TimeZone::UTC))("Jan 1 00:00:00 ").is_err());
+        assert!(timestamp_3164(|_| 10_000, Some(TimeZone::UTC))("Jan 1 00:00:00 ").is_err());
     }
 }
