@@ -34,6 +34,7 @@ fn parse_4_digits(b: &[u8]) -> Result<i16, &'static str> {
     }
 }
 
+#[inline]
 fn parse_rfc3339(ts: &str) -> Result<ZonedDateTime, &'static str> {
     let b = ts.as_bytes();
     if b.len() < 20 {
@@ -74,8 +75,19 @@ fn parse_rfc3339(ts: &str) -> Result<ZonedDateTime, &'static str> {
         if count == 0 {
             return Err("missing fractional digits");
         }
+        const POW10: [i32; 9] = [
+            1,
+            10,
+            100,
+            1_000,
+            10_000,
+            100_000,
+            1_000_000,
+            10_000_000,
+            100_000_000,
+        ];
         if count < 9 {
-            nanos *= 10_i32.pow((9 - count) as u32);
+            nanos *= POW10[9 - count];
         }
         rest = &after_dot[count..];
     }
@@ -103,12 +115,16 @@ fn parse_rfc3339(ts: &str) -> Result<ZonedDateTime, &'static str> {
 
 /// The timestamp for 5424 messages yyyy-mm-ddThh:mm:ss.mmmmZ
 /// Can be None if the NILVALUE is passed.
+#[inline]
 pub(crate) fn timestamp_3339(input: &str) -> IResult<&str, Option<ZonedDateTime>> {
-    alt((
-        map(tag("-"), |_| None),
-        map_res(take_until(" "), |ts| parse_rfc3339(ts).map(Some)),
-    ))
-    .parse(input)
+    if let Some(rest) = input.strip_prefix('-') {
+        return Ok((rest, None));
+    }
+    let (rest, ts) = take_until(" ").parse(input)?;
+    match parse_rfc3339(ts) {
+        Ok(zdt) => Ok((rest, Some(zdt))),
+        Err(_) => Err(nom::Err::Error(error::Error::new(input, ErrorKind::MapRes))),
+    }
 }
 
 /// An incomplete date is a tuple of (month, date, hour, minutes, seconds)
