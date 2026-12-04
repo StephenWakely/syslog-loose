@@ -310,6 +310,22 @@ mod tests {
     }
 
     #[test]
+    fn parse_timestamp_with_year_3164_nonzero_tz() {
+        let tz = TimeZone::fixed(tz::offset(2));
+        let (rest, ts) = timestamp_3164(|_| 2019, Some(&tz))("Jan 5 2020 12:00:00 ").unwrap();
+        assert_eq!(rest, " ");
+        let ts = ts.unwrap();
+        assert_eq!(ts.offset(), tz::offset(2));
+        assert_eq!(
+            ts,
+            date(2020, 1, 5)
+                .at(10, 0, 0, 0)
+                .to_zoned_datetime(TimeZone::UTC)
+                .unwrap()
+        );
+    }
+
+    #[test]
     fn parse_timestamp_no_year_3164_local_time() {
         assert_eq!(
             timestamp_3164(|_| 2019, None)("Aug 4 16:49:07 ").unwrap(),
