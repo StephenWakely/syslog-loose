@@ -1018,3 +1018,38 @@ fn display_roundtrip_non_rfc3339_offsets() {
         assert_eq!(reparsed.timestamp, parsed.timestamp);
     }
 }
+
+#[test]
+fn display_roundtrip_year_zero_non_rfc3339_offset() {
+    for (raw, offset, expected_ts) in [
+        (
+            "<13>Jan 1 00:00:00 host app: msg",
+            tz::Offset::from_seconds(1).unwrap(),
+            "0000-01-01T00:00:59+00:01",
+        ),
+        (
+            "<13>Jan 1 00:00:01 host app: msg",
+            tz::Offset::from_seconds(23 * 3600 + 59 * 60 + 1).unwrap(),
+            "0000-01-01T00:00:00+23:59",
+        ),
+        (
+            "<13>Jan 1 01:00:00 host app: msg",
+            tz::offset(24),
+            "0000-01-01T00:00:00+23:00",
+        ),
+    ] {
+        let tz = TimeZone::fixed(offset);
+        let parsed =
+            parse_message_with_year_exact_tz(raw, |_| 0, Some(tz), Variant::RFC3164).unwrap();
+        let formatted = parsed.to_string();
+        assert!(
+            formatted.contains(expected_ts),
+            "expected {} in {}",
+            expected_ts,
+            formatted
+        );
+        let reparsed = parse_message(&formatted, Variant::Either);
+        assert_eq!(reparsed.timestamp, parsed.timestamp);
+        assert_eq!(reparsed.msg, parsed.msg);
+    }
+}
