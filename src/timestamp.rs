@@ -373,6 +373,8 @@ mod tests {
         assert!(timestamp_3339("2025-01-03T17:28:00.Z ").is_err());
         assert!(timestamp_3339("2025-01-03T17:28:00+24:00 ").is_err());
         assert!(timestamp_3339("2025-01-03T17:28:00+00:60 ").is_err());
+        assert!(timestamp_3339("2025-01-03T17:28:00\u{2212}05:00 ").is_err());
+        assert!(timestamp_3339("2016-12-31T23:59:61Z ").is_err());
 
         // High-precision (>9 fractional digits) truncated to nanoseconds.
         assert_eq!(
@@ -413,6 +415,31 @@ mod tests {
                 )
             )
         );
+
+        // Leap seconds (:60) are clamped to :59 while preserving fractional seconds.
+        assert_eq!(
+            timestamp_3339("2016-12-31T23:59:60.5Z ").unwrap(),
+            (
+                " ",
+                Some(
+                    date(2016, 12, 31)
+                        .at(23, 59, 59, 500_000_000)
+                        .to_zoned_datetime(TimeZone::UTC)
+                        .unwrap()
+                )
+            )
+        );
+
+        // Exact Timestamp::MAX is accepted; the following nanosecond is rejected.
+        assert_eq!(
+            timestamp_3339("9999-12-30T22:00:00.999999999Z ").unwrap(),
+            (
+                " ",
+                Some(jiff::Timestamp::MAX.to_zoned_datetime(TimeZone::UTC))
+            )
+        );
+        assert!(timestamp_3339("9999-12-30T22:00:01Z ").is_err());
+        assert!(timestamp_3339("9999-12-31T23:59:59Z ").is_err());
     }
 
     #[test]
