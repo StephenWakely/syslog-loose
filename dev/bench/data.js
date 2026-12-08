@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796657254952,
+  "lastUpdate": 1796748329530,
   "repoUrl": "https://github.com/StephenWakely/syslog-loose",
   "entries": {
     "Benchmark": [
@@ -263,6 +263,78 @@ window.BENCHMARK_DATA = {
             "name": "RFC3164/rfc3339_timestamp/170",
             "value": 2009,
             "range": "± 33",
+            "unit": "cycles/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "fungus.humungus@gmail.com",
+            "name": "Stephen Wakely",
+            "username": "StephenWakely"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a381b15806f8156ce00683339397c4d015c43667",
+          "message": "Release v0.24.0 (#55)",
+          "timestamp": "2026-12-08T16:43:38Z",
+          "tree_id": "b4091887dabb7b611c59cdff63fd59554c95be57",
+          "url": "https://github.com/StephenWakely/syslog-loose/commit/a381b15806f8156ce00683339397c4d015c43667"
+        },
+        "date": 1796748329171,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "RFC5424/with_structured_data/177",
+            "value": 1217,
+            "range": "± 41",
+            "unit": "cycles/iter"
+          },
+          {
+            "name": "RFC5424/with_structured_data_long_message/1893",
+            "value": 785,
+            "range": "± 16",
+            "unit": "cycles/iter"
+          },
+          {
+            "name": "RFC5424/with_structured_data_long_message/1960",
+            "value": 1216,
+            "range": "± 19",
+            "unit": "cycles/iter"
+          },
+          {
+            "name": "RFC5424/without_structured_data/110",
+            "value": 784,
+            "range": "± 10",
+            "unit": "cycles/iter"
+          },
+          {
+            "name": "RFC3164/simple/57",
+            "value": 1255,
+            "range": "± 11",
+            "unit": "cycles/iter"
+          },
+          {
+            "name": "RFC3164/long_msg/201",
+            "value": 1238,
+            "range": "± 10",
+            "unit": "cycles/iter"
+          },
+          {
+            "name": "RFC3164/with_structured_data/153",
+            "value": 2166,
+            "range": "± 43",
+            "unit": "cycles/iter"
+          },
+          {
+            "name": "RFC3164/rfc3339_timestamp/170",
+            "value": 2004,
+            "range": "± 24",
             "unit": "cycles/iter"
           }
         ]
