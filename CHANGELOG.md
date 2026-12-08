@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.24.0] 2026-12-08
 ### Breaking Changes
 - Migrated from `chrono` to `jiff`:
   - `Message::timestamp` is now `Option<jiff::ZonedDateTime>` instead of `Option<chrono::DateTime<chrono::FixedOffset>>`.
